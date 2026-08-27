@@ -1,0 +1,359 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+} from 'recharts'
+import { Zap, Wallet, TrendingDown, TrendingUp, BellRing, Lightbulb, ArrowRight } from 'lucide-react'
+import { dashboardApi } from '@/api/dashboard'
+import { StatCard } from '@/components/ui/StatCard'
+import { Card, CardHeader, Badge, EmptyState } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { DashboardSkeleton } from '@/components/ui/Skeleton'
+import { AnimatedCounter, Gauge } from '@/components/ui/DataViz'
+import { ChartTooltip } from '@/components/ui/ChartKit'
+import { formatCurrency, formatKwh, relativeTime, currencySymbol } from '@/lib/format'
+import { staggerContainer, fadeUp, chartTheme } from '@/lib/motion'
+import { useTheme } from '@/lib/themeContext'
+
+export default function DashboardPage() {
+  const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: dashboardApi.get })
+  const { theme } = useTheme()
+  const ct = chartTheme(theme === 'dark')
+
+  if (isLoading) return <DashboardSkeleton />
+  if (!data) return null
+
+  if (!data.has_properties) {
+    return (
+      <Card className="mx-auto max-w-xl">
+        <EmptyState
+          icon={<Zap size={30} />}
+          title="Welcome to SmartEnergy"
+          description="Add your first property to start tracking electricity consumption and estimating bills."
+          action={
+            <Link to="/properties">
+              <Button>Add your first property</Button>
+            </Link>
+          }
+        />
+      </Card>
+    )
+  }
+
+  const totals = data.totals!
+  const currency = totals.primary_currency
+  const momChange = totals.month_over_month_change_percent
+
+  // Bill progress: actual vs projection (how much of the projected bill is already accrued).
+  const billProgress = totals.projected_month_cost > 0
+    ? (totals.current_month_cost / totals.projected_month_cost) * 100
+    : 0
+
+  const trend = (data.trend_30d ?? []).map((d) => ({
+    ...d,
+    label: new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+  }))
+
+  // Month-over-month comparison bars.
+  const momBars = [
+    { name: 'Last month', kwh: Number(totals.last_month_kwh.toFixed(1)), fill: '#3b4a68' },
+    {
+      name: 'This month',
+      kwh: Number(totals.current_month_kwh.toFixed(1)),
+      fill: momChange !== null && momChange > 10 ? '#f59e0b' : '#22d3ee',
+    },
+  ]
+
+  const breakdown = data.appliance_breakdown ?? []
+
+  return (
+    <motion.div variants={staggerContainer} initial="hidden" animate="show" className="space-y-6">
+      {/* ── Hero energy strip ─────────────────────────────── */}
+      <motion.div variants={fadeUp}>
+        <div className="panel relative overflow-hidden p-6 sm:p-8">
+          <div className="grid-texture absolute inset-0 opacity-60" />
+          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-accent-400/[0.07] blur-3xl" />
+
+          <div className="relative flex flex-wrap items-center justify-between gap-8">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-400">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent-400 shadow-glow-sm" />
+                Live energy overview
+              </p>
+              <p className="mt-3 font-display text-[52px] font-bold leading-none tracking-tight text-ink">
+                <AnimatedCounter value={totals.today_kwh} decimals={1} />
+                <span className="ml-2 text-lg font-medium text-ink3">kWh today</span>
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                <span className="text-ink2">
+                  Month so far: <strong className="font-semibold tabular-nums">{formatKwh(totals.current_month_kwh)}</strong>
+                </span>
+                {momChange === null ? (
+                  <span className="text-ink3">No comparison yet</span>
+                ) : (
+                  <span className={clsxMom(momChange)}>
+                    {momChange > 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+                    {Math.abs(momChange)}% vs last month
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-8">
+              <Gauge
+                percent={billProgress}
+                size={132}
+                label={`${Math.round(billProgress)}%`}
+                sublabel="of projected bill"
+              />
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink3">Projected bill</p>
+                <p className="mt-1.5 font-display text-3xl font-bold tracking-tight text-ink">
+                  <AnimatedCounter
+                    value={totals.projected_month_cost}
+                    decimals={2}
+                    prefix={currencySymbol(currency)}
+                  />
+                </p>
+                <p className="mt-1 text-xs text-ink3">
+                  <span className="tabular-nums">{formatCurrency(totals.current_month_cost, currency)}</span> accrued ·{' '}
+                  {new Date().toLocaleDateString(undefined, { month: 'long' })}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* ── KPI cards ─────────────────────────────────────── */}
+      <motion.div variants={fadeUp} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="This month" value={formatKwh(totals.current_month_kwh)} icon={<Zap size={19} />} />
+        <StatCard
+          label="Bill to date"
+          value={formatCurrency(totals.current_month_cost, currency)}
+          tone="warning"
+          icon={<Wallet size={19} />}
+        />
+        <StatCard
+          label="Last month"
+          value={formatKwh(totals.last_month_kwh)}
+          tone="success"
+          icon={<TrendingDown size={19} />}
+        />
+        <StatCard
+          label="Active alerts"
+          value={String(data.unread_alerts ?? 0)}
+          sub={
+            (data.new_recommendations ?? 0) > 0
+              ? `${data.new_recommendations} new recommendation${data.new_recommendations !== 1 ? 's' : ''}`
+              : 'All clear'
+          }
+          tone={(data.unread_alerts ?? 0) > 0 ? 'danger' : 'default'}
+          icon={<BellRing size={19} />}
+        />
+      </motion.div>
+
+      {/* ── Charts row ────────────────────────────────────── */}
+      <motion.div variants={fadeUp} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader title="Consumption trend" subtitle="Last 30 days · all properties combined" />
+          <div className="h-72 px-3 pb-3 pt-4">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={trend}>
+                <defs>
+                  <linearGradient id="accentFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <Area
+                  type="monotone"
+                  dataKey="kwh"
+                  stroke="#22d3ee"
+                  strokeWidth={2.5}
+                  fill="url(#accentFill)"
+                  dot={false}
+                  activeDot={{ r: 4, fill: '#22d3ee', stroke: ct.tooltipBg, strokeWidth: 2 }}
+                />
+                <ChartTooltip />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Usage by category" subtitle="Estimated daily share" />
+          <div className="relative h-72 px-3 pb-3 pt-2">
+            {breakdown.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={breakdown}
+                      dataKey="daily_kwh"
+                      nameKey="category"
+                      innerRadius={62}
+                      outerRadius={92}
+                      paddingAngle={4}
+                      strokeWidth={0}
+                    >
+                      {breakdown.map((entry, i) => (
+                        <Cell key={i} fill={entry.color || '#475569'} />
+                      ))}
+                    </Pie>
+                    <ChartTooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+                {/* center label */}
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="font-display text-lg font-bold tabular-nums text-ink">
+                    {breakdown.reduce((s, b) => s + b.daily_kwh, 0).toFixed(1)}
+                  </span>
+                  <span className="text-[10px] uppercase tracking-wider text-ink3">kWh / day</span>
+                </div>
+              </>
+            ) : (
+              <EmptyState title="No appliances yet" description="Add appliances to see the breakdown." />
+            )}
+          </div>
+        </Card>
+      </motion.div>
+
+      {/* ── MoM + properties ─────────────────────────────── */}
+      <motion.div variants={fadeUp} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader title="Month comparison" subtitle="Total kWh, last vs current" />
+          <div className="h-64 px-3 pb-3 pt-4">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={momBars} layout="vertical" margin={{ left: 12 }}>
+                <Bar dataKey="kwh" radius={[0, 8, 8, 0]} barSize={26}>
+                  {momBars.map((entry, i) => (
+                    <Cell key={i} fill={entry.fill} />
+                  ))}
+                </Bar>
+                <ChartTooltip />
+              </BarChart>
+            </ResponsiveContainer>
+            <div className="-mt-2 space-y-1.5 px-4 pb-3">
+              {momBars.map((m) => (
+                <div key={m.name} className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 text-ink3">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: m.fill }} />
+                    {m.name}
+                  </span>
+                  <span className="font-medium tabular-nums text-ink2">{m.kwh.toFixed(1)} kWh</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader
+            title="Your properties"
+            action={
+              <Link to="/properties" className="flex items-center gap-1 text-xs font-medium text-accent-400 hover:text-accent-300">
+                Manage <ArrowRight size={13} />
+              </Link>
+            }
+          />
+          <div className="divide-y divide-line">
+            {data.properties?.map((p) => (
+              <Link
+                key={p.property.id}
+                to={`/properties/${p.property.id}`}
+                className="group flex items-center justify-between px-6 py-4 transition hover:bg-panel/60"
+              >
+                <div>
+                  <p className="text-sm font-medium capitalize text-ink">
+                    {p.property.name}
+                    <span className="ml-2 text-xs normal-case text-ink3">{p.property.type}</span>
+                  </p>
+                  <p className="mt-0.5 text-xs tabular-nums text-ink3">
+                    Today {formatKwh(p.today_kwh)} · last month {formatKwh(p.last_month_kwh)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-display text-sm font-semibold tabular-nums text-ink">
+                    {formatCurrency(p.projected_month_cost, p.currency)}
+                  </p>
+                  <p className="text-xs text-ink3">projected</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      </motion.div>
+
+      {/* ── Recent alerts ─────────────────────────────────── */}
+      <motion.div variants={fadeUp}>
+        <Card>
+          <CardHeader
+            title="Recent alerts"
+            action={
+              <Link to="/alerts" className="flex items-center gap-1 text-xs font-medium text-accent-400 hover:text-accent-300">
+                View all <ArrowRight size={13} />
+              </Link>
+            }
+          />
+          {data.recent_alerts?.length ? (
+            <div className="divide-y divide-line">
+              {data.recent_alerts.map((a) => (
+                <div key={a.id} className="flex items-start justify-between gap-4 px-6 py-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Badge color={a.severity === 'critical' ? 'red' : a.severity === 'warning' ? 'amber' : 'blue'}>
+                        {a.type.replace(/_/g, ' ')}
+                      </Badge>
+                      {a.property_name && <span className="text-xs text-ink3">{a.property_name}</span>}
+                    </div>
+                    <p className="mt-1.5 truncate text-sm font-medium text-ink">{a.title}</p>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-ink3">{a.message}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-ink3">{relativeTime(a.triggered_at)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="No alerts" description="You're all caught up — usage looks healthy." />
+          )}
+        </Card>
+      </motion.div>
+
+      {/* recommendations nudge */}
+      {(data.new_recommendations ?? 0) > 0 && (
+        <motion.div variants={fadeUp}>
+          <Link
+            to="/recommendations"
+            className="group flex items-center justify-between rounded-2xl border border-accent-400/25 bg-gradient-to-r from-accent-400/[0.08] to-transparent px-6 py-4 transition hover:border-accent-400/40"
+          >
+            <span className="flex items-center gap-3">
+              <Lightbulb size={20} className="text-accent-400" />
+              <span>
+                <span className="block text-sm font-semibold text-ink">
+                  {data.new_recommendations} new energy-saving recommendation{data.new_recommendations !== 1 ? 's' : ''}
+                </span>
+                <span className="block text-xs text-ink3">Personalized tips are waiting for you</span>
+              </span>
+            </span>
+            <ArrowRight size={18} className="text-accent-400 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </motion.div>
+      )}
+    </motion.div>
+  )
+}
+
+function clsxMom(change: number): string {
+  const base = 'inline-flex items-center gap-1 font-semibold '
+  return change > 0 ? `${base} text-ember-400` : `${base} text-emerald-400`
+}

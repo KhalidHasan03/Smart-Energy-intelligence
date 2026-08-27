@@ -1,0 +1,183 @@
+export type Role = 'user' | 'admin'
+
+export interface User {
+  id: number
+  name: string
+  email: string
+  role: Role
+  created_at?: string
+}
+
+export interface Property {
+  id: number
+  name: string
+  type: 'home' | 'hostel' | 'office'
+  address?: string | null
+  city?: string | null
+  country?: string | null
+  currency: string
+  occupants: number
+  area_sqft?: number | null
+  has_rooms: boolean
+  is_active: boolean
+  rooms_count?: number
+  appliances_count?: number
+}
+
+export interface Room {
+  id: number
+  property_id: number
+  name: string
+  room_type?: string | null
+  floor: number
+  appliances_count?: number
+}
+
+export interface ApplianceCategory {
+  id: number
+  name: string
+  slug: string
+  icon?: string | null
+  color?: string | null
+  is_active: boolean
+  appliances_count?: number
+}
+
+export interface Appliance {
+  id: number
+  property_id: number
+  room_id?: number | null
+  room?: Room | null
+  category?: ApplianceCategory | null
+  appliance_category_id: number
+  name: string
+  brand?: string | null
+  model?: string | null
+  wattage: number
+  quantity: number
+  avg_hours_per_day: number
+  purchase_year?: number | null
+  star_rating?: number | null
+  is_active: boolean
+  daily_kwh: number
+  monthly_kwh: number
+}
+
+export interface Tariff {
+  id: number
+  rate_per_kwh: number
+  service_charge: number
+  currency: string
+  effective_from: string
+}
+
+export interface Bill {
+  kwh: number
+  energy_cost: number
+  service_charge: number
+  total: number
+  currency: string
+  is_projected: boolean
+  actual_kwh_to_date?: number
+  actual_cost_to_date?: number
+}
+
+export interface PropertySummary {
+  property: Property
+  tariff: { rate_per_kwh: number; service_charge: number; currency: string; is_default: boolean }
+  current_month: Bill
+  projected_month: Bill
+  last_month: Bill
+  today_kwh: number
+}
+
+export interface DailyConsumption {
+  date: string
+  total_kwh: number
+  total_cost: number
+  source: string
+}
+
+export interface MeterReading {
+  id: number
+  reading_date: string
+  reading_value: number
+  previous_value: number | null
+  consumed_kwh: number | null
+  notes?: string | null
+}
+
+export interface Alert {
+  id: number
+  property_id: number
+  property_name?: string
+  type: string
+  severity: 'info' | 'warning' | 'critical'
+  title: string
+  message: string
+  triggered_at: string
+  read_at: string | null
+  is_read: boolean
+}
+
+export interface Recommendation {
+  id: number
+  property_id: number
+  rule_key: string
+  title: string
+  body: string
+  category?: string | null
+  estimated_monthly_savings_kwh: number
+  priority: 'low' | 'medium' | 'high'
+  status: string
+  generated_at: string
+}
+
+export interface DashboardData {
+  has_properties: boolean
+  properties?: PropertySummaryLite[]
+  totals?: {
+    today_kwh: number
+    current_month_kwh: number
+    current_month_cost: number
+    projected_month_cost: number
+    last_month_kwh: number
+    month_over_month_change_percent: number | null
+    primary_currency: string
+  }
+  trend_30d?: { date: string; kwh: number }[]
+  appliance_breakdown?: { category: string; color: string | null; daily_kwh: number }[]
+  recent_alerts?: Alert[]
+  unread_alerts?: number
+  new_recommendations?: number
+}
+
+interface PropertySummaryLite {
+  property: Property
+  currency: string
+  today_kwh: number
+  current_month_kwh: number
+  current_month_cost: number
+  projected_month_cost: number
+  last_month_kwh: number
+}
+
+export interface AdminAnalytics {
+  totals: {
+    users: number
+    new_users_this_month: number
+    properties: number
+    properties_by_type: Record<string, number>
+    active_appliances: number
+  }
+  consumption: {
+    this_month_kwh: number
+    last_month_kwh: number
+    change_percent: number | null
+  }
+  top_properties: { id: number; name: string; kwh: number }[]
+  platform_trend_30d: { date: string; kwh: number }[]
+  appliance_mix_by_category: { category: string; color: string | null; daily_kwh: number }[]
+  recommendations_generated: number
+  recommendations_completed: number
+}
