@@ -199,7 +199,7 @@ export function DashboardLayout({ isAdminArea = false }: { isAdminArea?: boolean
               onClick={() => navigate('/dashboard')}
               className="mb-2 w-full rounded-xl px-3.5 py-2.5 text-left text-xs font-medium text-ink3 transition hover:bg-card hover:text-ink"
             >
-              ← Back to app
+              <- Back to app
             </button>
           )}
 
@@ -274,7 +274,7 @@ export function DashboardLayout({ isAdminArea = false }: { isAdminArea?: boolean
                 className="hidden items-center gap-2.5 rounded-xl border border-line bg-panel px-3.5 py-2 text-xs text-ink3 transition hover:border-line/70 hover:text-ink2 sm:flex"
               >
                 <Search size={14} />
-                Quick search…
+                Quick search...
                 <kbd className="rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
               </button>
             </div>

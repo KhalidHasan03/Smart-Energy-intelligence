@@ -76,7 +76,7 @@ export default function DashboardPage() {
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="show" className="space-y-6">
-      {/* ── Hero energy strip ─────────────────────────────── */}
+      {/* Hero energy strip */}
       <motion.div variants={fadeUp}>
         <div className="panel relative overflow-hidden p-6 sm:p-8">
           <div className="grid-texture absolute inset-0 opacity-60" />
@@ -134,7 +134,7 @@ export default function DashboardPage() {
         </div>
       </motion.div>
 
-      {/* ── KPI cards ─────────────────────────────────────── */}
+      {/* KPI cards */}
       <motion.div variants={fadeUp} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="This month" value={formatKwh(totals.current_month_kwh)} icon={<Zap size={19} />} />
         <StatCard
@@ -162,7 +162,7 @@ export default function DashboardPage() {
         />
       </motion.div>
 
-      {/* ── Charts row ────────────────────────────────────── */}
+      {/* Charts row */}
       <motion.div variants={fadeUp} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Consumption trend" subtitle="Last 30 days · all properties combined" />
@@ -228,7 +228,7 @@ export default function DashboardPage() {
         </Card>
       </motion.div>
 
-      {/* ── MoM + properties ─────────────────────────────── */}
+      {/* Month comparison + properties */}
       <motion.div variants={fadeUp} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
           <CardHeader title="Month comparison" subtitle="Total kWh, last vs current" />
@@ -294,7 +294,7 @@ export default function DashboardPage() {
         </Card>
       </motion.div>
 
-      {/* ── Recent alerts ─────────────────────────────────── */}
+      {/* Recent alerts */}
       <motion.div variants={fadeUp}>
         <Card>
           <CardHeader

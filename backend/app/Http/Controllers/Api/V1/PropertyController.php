@@ -63,6 +63,8 @@ class PropertyController extends Controller
 
     public function update(UpdatePropertyRequest $request, Property $property): PropertyResource
     {
+        $this->authorizeProperty($request, $property);
+
         $data = collect($request->validated())->except('currency')->all();
         if ($request->validated('currency')) {
             $data['currency'] = strtoupper($request->validated('currency'));

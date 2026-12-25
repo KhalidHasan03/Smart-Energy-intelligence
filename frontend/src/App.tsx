@@ -3,6 +3,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { useAuthStore } from '@/store/auth'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { Spinner } from '@/components/ui/Card'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'))
 const RegisterPage = lazy(() => import('@/features/auth/RegisterPage'))
@@ -34,8 +35,9 @@ function RequireAdmin({ children }: { children: ReactNode }) {
 
 export default function App() {
   return (
-    <Suspense fallback={<Spinner className="min-h-screen" />}>
-      <Routes>
+    <ErrorBoundary>
+      <Suspense fallback={<Spinner className="min-h-screen" />}>
+        <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -72,8 +74,9 @@ export default function App() {
         <Route path="settings" element={<AdminSettingsPage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
-    </Suspense>
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
   )
 }

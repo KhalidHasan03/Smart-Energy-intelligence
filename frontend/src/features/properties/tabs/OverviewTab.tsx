@@ -60,7 +60,7 @@ export function OverviewTab({ propertyId }: { propertyId: number }) {
       </div>
 
       {!s.current_month.is_projected && s.projected_month.is_projected && (
-        <p className="text-xs text-ink3">Bill projection assumes current daily average continues.</p>
+        <p className="text-xs text-ink3">Bill projection assumes your current daily average continues through month end.</p>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

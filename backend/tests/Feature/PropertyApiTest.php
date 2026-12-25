@@ -55,6 +55,29 @@ class PropertyApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_user_cannot_update_another_users_property(): void
+    {
+        $foreign = Property::factory()->create(['name' => 'Other Home']);
+
+        $this->actingAs($this->user, 'sanctum')
+            ->putJson("/api/v1/properties/{$foreign->id}", ['name' => 'Hacked'])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('properties', ['id' => $foreign->id, 'name' => 'Other Home']);
+    }
+
+    public function test_user_can_update_own_property(): void
+    {
+        $property = Property::factory()->create(['user_id' => $this->user->id, 'name' => 'Old Name']);
+
+        $this->actingAs($this->user, 'sanctum')
+            ->putJson("/api/v1/properties/{$property->id}", ['name' => 'New Name'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'New Name');
+
+        $this->assertDatabaseHas('properties', ['id' => $property->id, 'name' => 'New Name']);
+    }
+
     public function test_property_validation_rejects_bad_type(): void
     {
         $this->actingAs($this->user, 'sanctum')
