@@ -100,11 +100,26 @@ php artisan schedule:work
 
 > Change these immediately in any real deployment.
 
+### Showcase Demo (3 min)
+
+```bash
+cd backend
+php artisan migrate:fresh --seed && php artisan demo:seed hostel_spike --force
+php artisan serve
+```
+
+1. Log in at the SPA with `demo@smartenergy.test` / `password` (other presets: `family_flat`, `small_office`).
+2. Dashboard: projected bill, today vs 7-day avg, active alerts, potential savings, metered vs estimated trend dots, top-3 actions.
+3. Open the seeded property -> Overview: drag the what-if hour sliders to see the projected bill delta and threshold warning (nothing is saved).
+4. Fair Split tab: switch period/mode, set people counts, review room shares, print summary or export CSV.
+5. Recommendations: click **Apply** to record savings (money + CO2) and watch the impact cards update.
+6. Meter readings: submit a cumulative value above the last reading; daily history recalibrates to `meter_reading`.
+
 ### Tests
 
 ```bash
 cd backend
-php artisan test        # 43 unit + feature tests on in-memory SQLite
+php artisan test        # 71 unit + feature tests on in-memory SQLite
 ```
 
 Covers: consumption math, tariff resolution/fallback, bill building/projection, alert rules + dedup, recommendation generation/dedup, full auth flow, ownership authorization (403s), validation errors, meter reading ingestion, bills history, dashboard aggregation, and all admin endpoints.

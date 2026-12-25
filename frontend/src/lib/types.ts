@@ -168,6 +168,10 @@ export interface DashboardData {
     primary_currency: string
   }
   trend_30d?: { date: string; kwh: number }[]
+  trend_30d_detailed?: { date: string; kwh: number; source: 'meter_reading' | 'appliance_estimate' | 'mixed' | null; metered_kwh: number; estimated_kwh: number }[]
+  today_vs_7day_avg?: { today: number; avg7: number; delta_percent: number | null }
+  potential_savings?: { kwh: number; money: number; currency: string }
+  top_recommendations?: { id: number; property_id: number; rule_key: string; title: string; category?: string | null; priority: 'low' | 'medium' | 'high'; estimated_monthly_savings_kwh: number }[]
   appliance_breakdown?: { category: string; color: string | null; daily_kwh: number }[]
   recent_alerts?: Alert[]
   unread_alerts?: number

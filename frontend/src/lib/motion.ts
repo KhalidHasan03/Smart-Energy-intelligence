@@ -30,6 +30,12 @@ export function chartTheme(dark: boolean) {
         tooltipBg: 'rgba(13,21,38,0.95)',
         tooltipBorder: '#22304c',
         text: '#94a3b8',
+        metered: '#22d3ee',
+        estimated: '#f59e0b',
+        mixed: '#a78bfa',
+        savings: '#34d399',
+        warning: '#f59e0b',
+        alert: '#fb7185',
       }
     : {
         grid: '#e8ecf3',
@@ -37,5 +43,11 @@ export function chartTheme(dark: boolean) {
         tooltipBg: 'rgba(255,255,255,0.97)',
         tooltipBorder: '#e2e8f0',
         text: '#475569',
+        metered: '#0891b2',
+        estimated: '#d97706',
+        mixed: '#7c3aed',
+        savings: '#059669',
+        warning: '#d97706',
+        alert: '#e11d48',
       }
 }

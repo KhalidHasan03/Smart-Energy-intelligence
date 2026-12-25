@@ -89,7 +89,7 @@ class DashboardController extends Controller
 
         $trend = collect(range(29, 0))->map(function (int $i) use ($trendRows) {
             $date = Carbon::today()->subDays($i)->toDateString();
-            $rows = $trendRows->where('date', $date);
+            $rows = $trendRows->filter(fn ($row) => Carbon::parse($row->date)->toDateString() === $date);
             $kwh = round((float) $rows->sum('total_kwh'), 3);
             $metered = round((float) $rows->where('source', 'meter_reading')->sum('total_kwh'), 3);
             $estimated = round((float) $rows->where('source', 'appliance_estimate')->sum('total_kwh'), 3);
@@ -117,7 +117,12 @@ class DashboardController extends Controller
             'estimated_kwh' => $point['estimated_kwh'],
         ])->values()->all();
 
-        $avg7Kwh = round((float) $trend->slice(1, 7)->avg('kwh'), 3);
+        $avg7Kwh = round((float) collect(range(1, 7))->avg(function (int $i) use ($trendRows) {
+            $date = Carbon::today()->subDays($i)->toDateString();
+            return (float) $trendRows
+                ->filter(fn ($row) => Carbon::parse($row->date)->toDateString() === $date)
+                ->sum('total_kwh');
+        }), 3);
         $todayKwhTotal = round($totalTodayKwh, 3);
         $todayDeltaPercent = $avg7Kwh > 0
             ? round((($todayKwhTotal - $avg7Kwh) / $avg7Kwh) * 100, 1)

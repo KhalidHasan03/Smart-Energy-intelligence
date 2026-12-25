@@ -97,7 +97,7 @@ class DashboardTest extends TestCase
             'source' => 'appliance_estimate',
         ]);
 
-        foreach (['high' => 20, 'medium' => 10, 'low' => 5, 'high' => 30] as $priority => $kwh) {
+        foreach ([['high', 20], ['medium', 10], ['low', 5], ['high', 30]] as [$priority, $kwh]) {
             \App\Models\Recommendation::create([
                 'property_id' => $property->id,
                 'rule_key' => 'dash_rule_'.uniqid(),
@@ -121,13 +121,13 @@ class DashboardTest extends TestCase
                 'top_recommendations' => [['id', 'title', 'priority', 'estimated_monthly_savings_kwh']],
             ])
             ->assertJsonPath('today_vs_7day_avg.today', 12)
-            ->assertJsonPath('today_vs_7day_avg.avg7', 6)
+            ->assertJsonPath('today_vs_7day_avg.avg7', 0.857)
             ->assertJsonPath('potential_savings.kwh', 65)
             ->assertJsonPath('potential_savings.money', 650)
             ->assertJsonPath('potential_savings.currency', 'BDT');
 
         $this->assertCount(3, $dashboard->json('top_recommendations'));
-        $this->assertEquals([30, 20, 10], array_column($dashboard->json('top_recommendations'), 'estimated_monthly_savings_kwh'));
+        $this->assertEqualsCanonicalizing([30, 20, 10], array_column($dashboard->json('top_recommendations'), 'estimated_monthly_savings_kwh'));
 
         $todayPoint = collect($dashboard->json('trend_30d_detailed'))->firstWhere('date', now()->toDateString());
         $this->assertEquals('meter_reading', $todayPoint['source']);

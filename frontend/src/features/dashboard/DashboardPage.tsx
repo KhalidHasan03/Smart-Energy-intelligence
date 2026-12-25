@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -11,7 +11,7 @@ import {
   Pie,
   Cell,
 } from 'recharts'
-import { Zap, Wallet, TrendingDown, TrendingUp, BellRing, Lightbulb, ArrowRight } from 'lucide-react'
+import { Zap, Wallet, TrendingDown, TrendingUp, BellRing, Lightbulb, ArrowRight, Activity, CheckCircle2 } from 'lucide-react'
 import { dashboardApi } from '@/api/dashboard'
 import { recommendationApi } from '@/api/energy'
 import { StatCard } from '@/components/ui/StatCard'
@@ -23,15 +23,27 @@ import { ChartTooltip } from '@/components/ui/ChartKit'
 import { formatCurrency, formatKwh, relativeTime, currencySymbol } from '@/lib/format'
 import { staggerContainer, fadeUp, chartTheme } from '@/lib/motion'
 import { useTheme } from '@/lib/themeContext'
+import { useToast } from '@/components/ui/toastContext'
 import { BillSimulator } from '@/features/properties/components/BillSimulator'
 
 export default function DashboardPage() {
+  const toast = useToast()
+  const queryClient = useQueryClient()
   const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: dashboardApi.get })
   const primaryPropertyId = data?.properties?.[0]?.property.id ?? null
   const { data: topRecommendations } = useQuery({
     queryKey: ['dashboard-recommendations', primaryPropertyId],
     queryFn: () => recommendationApi.list(primaryPropertyId!),
     enabled: primaryPropertyId !== null,
+  })
+  const apply = useMutation({
+    mutationFn: (id: number) => recommendationApi.apply(id),
+    onSuccess: () => {
+      toast.success('Recommendation applied. Savings recorded.')
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-recommendations', primaryPropertyId] })
+      queryClient.invalidateQueries({ queryKey: ['recommendation-impact'] })
+    },
   })
   const { theme } = useTheme()
   const ct = chartTheme(theme === 'dark')
@@ -65,7 +77,8 @@ export default function DashboardPage() {
     ? (totals.current_month_cost / totals.projected_month_cost) * 100
     : 0
 
-  const trend = (data.trend_30d ?? []).map((d) => ({
+  const trendSource = data.trend_30d_detailed ?? data.trend_30d ?? []
+  const trend = trendSource.map((d) => ({
     ...d,
     label: new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
   }))
@@ -81,8 +94,11 @@ export default function DashboardPage() {
   ]
 
   const breakdown = data.appliance_breakdown ?? []
-  const topTips = (topRecommendations ?? []).slice(0, 3)
-  const potentialKwh = (topRecommendations ?? []).reduce((sum, r) => sum + r.estimated_monthly_savings_kwh, 0)
+  const topTips = (data.top_recommendations ?? topRecommendations ?? []).slice(0, 3)
+  const potentialKwh = data.potential_savings?.kwh ?? (topRecommendations ?? []).reduce((sum, r) => sum + r.estimated_monthly_savings_kwh, 0)
+  const potentialMoney = data.potential_savings?.money ?? 0
+  const avg7 = data.today_vs_7day_avg?.avg7 ?? 0
+  const todayDelta = data.today_vs_7day_avg?.delta_percent ?? null
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="show" className="space-y-6">
@@ -146,36 +162,50 @@ export default function DashboardPage() {
 
       {/* KPI cards */}
       <motion.div variants={fadeUp} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="This month" value={formatKwh(totals.current_month_kwh)} icon={<Zap size={19} />} />
         <StatCard
-          label="Bill to date"
-          value={formatCurrency(totals.current_month_cost, currency)}
+          label="Projected bill"
+          value={formatCurrency(totals.projected_month_cost, currency)}
+          sub={`To date: ${formatCurrency(totals.current_month_cost, currency)}`}
           tone="warning"
           icon={<Wallet size={19} />}
         />
         <StatCard
-          label="Last month"
-          value={formatKwh(totals.last_month_kwh)}
-          tone="success"
-          icon={<TrendingDown size={19} />}
+          label="Today vs 7-day avg"
+          value={formatKwh(totals.today_kwh)}
+          sub={avg7 > 0 ? `7-day avg ${formatKwh(avg7, 2)}${todayDelta !== null ? ` (${todayDelta > 0 ? '+' : ''}${todayDelta.toFixed(1)}%)` : ''}` : 'No 7-day baseline yet'}
+          tone={todayDelta !== null && todayDelta > 0 ? 'danger' : 'success'}
+          icon={<Activity size={19} />}
         />
         <StatCard
           label="Active alerts"
           value={String(data.unread_alerts ?? 0)}
-          sub={
-            (data.new_recommendations ?? 0) > 0
-              ? `${data.new_recommendations} new recommendation${data.new_recommendations !== 1 ? 's' : ''}`
-              : 'All clear'
-          }
+          sub={(data.unread_alerts ?? 0) > 0 ? 'Needs attention' : 'All clear'}
           tone={(data.unread_alerts ?? 0) > 0 ? 'danger' : 'default'}
           icon={<BellRing size={19} />}
+        />
+        <StatCard
+          label="Potential savings"
+          value={formatCurrency(potentialMoney, data.potential_savings?.currency ?? currency)}
+          sub={`${formatKwh(potentialKwh, 1)}/month available`}
+          tone="success"
+          icon={<Lightbulb size={19} />}
         />
       </motion.div>
 
       {/* Charts row */}
       <motion.div variants={fadeUp} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="Consumption trend" subtitle="Last 30 days · all properties combined" />
+          <CardHeader
+            title="Consumption trend"
+            subtitle="Last 30 days - all properties combined"
+            action={
+              <div className="flex items-center gap-3 text-[11px] text-ink3">
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-cyan-400" />Metered</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-400" />Estimated</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-400" />Mixed</span>
+              </div>
+            }
+          />
           <div className="h-72 px-3 pb-3 pt-4">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trend}>
@@ -191,7 +221,13 @@ export default function DashboardPage() {
                   stroke="#22d3ee"
                   strokeWidth={2.5}
                   fill="url(#accentFill)"
-                  dot={false}
+                  dot={(props: any) => {
+                    const { cx = 0, cy = 0, payload } = props
+                    const source = payload?.source
+                    const color = source === 'meter_reading' ? ct.metered : source === 'appliance_estimate' ? ct.estimated : source === 'mixed' ? ct.mixed : null
+                    if (!color) return <circle cx={cx} cy={cy} r={0} />
+                    return <circle cx={cx} cy={cy} r={3} fill={color} stroke="rgba(0,0,0,0.2)" strokeWidth={1} />
+                  }}
                   activeDot={{ r: 4, fill: '#22d3ee', stroke: ct.tooltipBg, strokeWidth: 2 }}
                 />
                 <ChartTooltip />
@@ -360,17 +396,23 @@ export default function DashboardPage() {
             />
             <div className="grid grid-cols-1 gap-3 px-6 pb-5 md:grid-cols-3">
               {topTips.map((tip) => (
-                <Link
-                  key={tip.id}
-                  to="/recommendations"
-                  className="rounded-xl border border-line bg-panel/40 p-4 transition hover:border-accent-400/40"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-semibold text-ink">{tip.title}</span>
-                    <Badge color={tip.priority === 'high' ? 'red' : tip.priority === 'medium' ? 'amber' : 'gray'}>{tip.priority}</Badge>
+                <div key={tip.id} className="flex flex-col justify-between rounded-xl border border-line bg-panel/40 p-4">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-semibold text-ink">{tip.title}</span>
+                      <Badge color={tip.priority === 'high' ? 'red' : tip.priority === 'medium' ? 'amber' : 'gray'}>{tip.priority}</Badge>
+                    </div>
+                    <p className="mt-2 text-xs text-ink3">~{formatKwh(tip.estimated_monthly_savings_kwh, 1)}/month saving</p>
                   </div>
-                  <p className="mt-2 text-xs text-ink3">~{formatKwh(tip.estimated_monthly_savings_kwh, 1)}/month saving</p>
-                </Link>
+                  <div className="mt-3 flex items-center justify-between">
+                    <Button size="sm" variant="secondary" loading={apply.isPending} onClick={() => apply.mutate(tip.id)}>
+                      <CheckCircle2 size={14} /> Mark applied
+                    </Button>
+                    <Link to="/recommendations" className="flex items-center gap-1 text-xs font-semibold text-accent-400 hover:underline">
+                      View <ArrowRight size={13} />
+                    </Link>
+                  </div>
+                </div>
               ))}
             </div>
           </Card>

@@ -23,6 +23,11 @@ export function ChartTooltip() {
       }}
       itemStyle={{ color: t.text }}
       labelStyle={{ color: t.text, fontWeight: 600, marginBottom: 4 }}
+      labelFormatter={(label, payload) => {
+        const source = payload?.[0]?.payload?.source
+        const tag = source === 'meter_reading' ? 'Metered' : source === 'appliance_estimate' ? 'Estimated' : source === 'mixed' ? 'Mixed' : null
+        return tag ? `${label} - ${tag}` : String(label)
+      }}
     />
   )
 }
