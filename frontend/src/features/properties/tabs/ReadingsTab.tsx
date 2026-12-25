@@ -16,6 +16,9 @@ export function ReadingsTab({ propertyId }: { propertyId: number }) {
     queryFn: () => readingApi.list(propertyId),
   })
 
+  const latest = readings?.[0] ?? null
+  const suggestedValue = latest ? Number(latest.reading_value) + 10 : null
+
   const mutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => readingApi.create(propertyId, payload),
     onSuccess: () => {
@@ -24,7 +27,7 @@ export function ReadingsTab({ propertyId }: { propertyId: number }) {
       queryClient.invalidateQueries({ queryKey: ['property-bills', propertyId] })
       queryClient.invalidateQueries({ queryKey: ['property-summary', propertyId] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      toast.success('Reading saved — daily history updated.')
+      toast.success('Reading saved - daily history updated.')
     },
   })
 
@@ -32,6 +35,7 @@ export function ReadingsTab({ propertyId }: { propertyId: number }) {
     e.preventDefault()
     const form = e.currentTarget
     const fd = new FormData(form)
+    mutation.reset()
     mutation.mutate({
       reading_date: fd.get('reading_date'),
       reading_value: Number(fd.get('reading_value')),
@@ -93,6 +97,11 @@ export function ReadingsTab({ propertyId }: { propertyId: number }) {
       <Card>
         <CardHeader title="Submit a reading" subtitle="Cumulative meter value (kWh)." />
         <form onSubmit={onSubmit} className="space-y-4 px-5 py-4">
+          <div className="rounded-xl border border-line bg-panel/40 px-3 py-2 text-xs text-ink3">
+            {latest
+              ? `Last recorded: ${latest.reading_value.toLocaleString()} kWh on ${formatDate(latest.reading_date)}. Enter a value at or above this number.`
+              : "First reading for this property. Any non-negative cumulative meter value is accepted."}
+          </div>
           {mutation.isError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {apiErrorMessage(mutation.error)}
@@ -100,14 +109,14 @@ export function ReadingsTab({ propertyId }: { propertyId: number }) {
           )}
           {mutation.isSuccess && (
             <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-700">
-              Reading saved — daily history updated.
+              Reading saved - daily history updated.
             </div>
           )}
-          <Field label="Reading date">
+          <Field label="Reading date" hint="Today or an earlier date">
             <Input name="reading_date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} max={new Date().toISOString().slice(0, 10)} />
           </Field>
-          <Field label="Meter value (kWh)">
-            <Input name="reading_value" type="number" step="0.01" min="0" required placeholder="e.g. 15234.6" />
+          <Field label="Meter value (kWh)" hint={latest ? `Must be ≥ ${latest.reading_value.toLocaleString()}` : "Cumulative total shown on your meter"}>
+            <Input name="reading_value" type="number" step="0.01" min={latest ? latest.reading_value : 0} required placeholder={suggestedValue !== null ? `e.g. ${suggestedValue.toFixed(1)}` : "e.g. 15234.6"} />
           </Field>
           <Field label="Notes">
             <Textarea name="notes" placeholder="Optional" />

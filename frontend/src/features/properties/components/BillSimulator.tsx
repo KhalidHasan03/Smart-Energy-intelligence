@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { applianceApi, simulatorApi } from '@/api/energy'
