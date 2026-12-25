@@ -168,6 +168,16 @@ export const recommendationApi = {
     const { data } = await api.patch<{ data: Recommendation }>(`/recommendations/${id}`, { status })
     return data.data
   },
+  apply: async (id: number): Promise<Recommendation> => {
+    const { data } = await api.post<{ data: Recommendation }>(`/recommendations/${id}/apply`)
+    return data.data
+  },
+  impact: async (propertyId: number): Promise<import('@/lib/types').RecommendationImpact> => {
+    const { data } = await api.get<{ data: import('@/lib/types').RecommendationImpact }>(
+      `/properties/${propertyId}/recommendations/impact`,
+    )
+    return data.data
+  },
 }
 
 export const simulatorApi = {

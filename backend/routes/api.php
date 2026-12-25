@@ -63,7 +63,10 @@ Route::prefix('v1')->group(function (): void {
 
             Route::get('/properties/{property}/recommendations', [RecommendationController::class, 'index']);
             Route::post('/properties/{property}/recommendations/generate', [RecommendationController::class, 'generate']);
+            Route::get('/properties/{property}/recommendations/summary', [RecommendationController::class, 'summary']);
+            Route::get('/properties/{property}/recommendations/impact', [RecommendationController::class, 'impact']);
             Route::patch('/recommendations/{recommendation}', [RecommendationController::class, 'update']);
+            Route::post('/recommendations/{recommendation}/apply', [RecommendationController::class, 'apply']);
         });
 
         // Alerts

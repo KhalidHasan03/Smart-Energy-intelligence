@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lightbulb } from 'lucide-react'
+import { CheckCircle2, Lightbulb, Leaf } from 'lucide-react'
 import { recommendationApi, propertyApi } from '@/api/energy'
 import { Card, Badge, Spinner, EmptyState, PageHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Form'
 import { useToast } from '@/components/ui/toastContext'
-import { formatKwh } from '@/lib/format'
+import { formatCurrency, formatKwh } from '@/lib/format'
 
 export default function RecommendationsPage() {
   const toast = useToast()
@@ -23,6 +23,12 @@ export default function RecommendationsPage() {
     enabled: activePropertyId !== null,
   })
 
+  const { data: impact } = useQuery({
+    queryKey: ['recommendation-impact', activePropertyId],
+    queryFn: () => recommendationApi.impact(activePropertyId!),
+    enabled: activePropertyId !== null,
+  })
+
   const generate = useMutation({
     mutationFn: () => recommendationApi.generate(activePropertyId!),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recommendations', activePropertyId] }),
@@ -34,6 +40,16 @@ export default function RecommendationsPage() {
     onSuccess: (_data, variables) => {
       toast.success(variables.status === 'completed' ? 'Marked as completed. Nice work!' : 'Recommendation dismissed.')
       queryClient.invalidateQueries({ queryKey: ['recommendations', activePropertyId] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  const apply = useMutation({
+    mutationFn: (id: number) => recommendationApi.apply(id),
+    onSuccess: (rec) => {
+      toast.success(`Applied: saved ~${formatKwh(rec.applied_savings_kwh ?? rec.estimated_monthly_savings_kwh, 1)}/month.`)
+      queryClient.invalidateQueries({ queryKey: ['recommendations', activePropertyId] })
+      queryClient.invalidateQueries({ queryKey: ['recommendation-impact', activePropertyId] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
@@ -64,6 +80,30 @@ export default function RecommendationsPage() {
               </option>
             ))}
           </Select>
+        </div>
+      )}
+
+      {impact && (
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Card className="p-4">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink3">
+              <CheckCircle2 size={14} /> Actions taken
+            </div>
+            <p className="mt-2 font-display text-2xl font-bold text-ink">{impact.counts.applied}</p>
+            <p className="text-xs text-ink3">of {impact.counts.total} generated tips</p>
+          </Card>
+          <Card className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink3">Realized monthly savings</div>
+            <p className="mt-2 font-display text-2xl font-bold text-accent-300">{formatCurrency(impact.realized.money, impact.currency)}</p>
+            <p className="text-xs text-ink3">{formatKwh(impact.realized.kwh, 1)} / month</p>
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink3">
+              <Leaf size={14} /> CO₂ avoided
+            </div>
+            <p className="mt-2 font-display text-2xl font-bold text-green-600">{impact.realized.co2_kg.toFixed(1)} kg</p>
+            <p className="text-xs text-ink3">estimated from applied actions</p>
+          </Card>
         </div>
       )}
 
@@ -113,10 +153,11 @@ export default function RecommendationsPage() {
                   <Button
                     size="sm"
                     variant="secondary"
+                    loading={apply.isPending}
                     disabled={updateStatus.isPending}
-                    onClick={() => updateStatus.mutate({ id: rec.id, status: 'completed' })}
+                    onClick={() => apply.mutate(rec.id)}
                   >
-                    Done
+                    Apply
                   </Button>
                 </div>
               </div>

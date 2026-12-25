@@ -123,14 +123,36 @@ export interface Alert {
 export interface Recommendation {
   id: number
   property_id: number
+  appliance_id?: number | null
   rule_key: string
   title: string
   body: string
   category?: string | null
   estimated_monthly_savings_kwh: number
+  applied_savings_kwh?: number | null
+  applied_savings_money?: number | null
+  currency?: string | null
+  co2_kg_saved?: number | null
   priority: 'low' | 'medium' | 'high'
   status: string
   generated_at: string
+  applied_at?: string | null
+  resolved_at?: string | null
+}
+
+export interface RecommendationImpact {
+  property_id: number
+  currency: string
+  counts: {
+    total: number
+    new: number
+    viewed: number
+    dismissed: number
+    completed: number
+    applied: number
+  }
+  potential: { kwh: number }
+  realized: { kwh: number; money: number; co2_kg: number }
 }
 
 export interface DashboardData {

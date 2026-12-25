@@ -13,6 +13,7 @@ import {
 } from 'recharts'
 import { Zap, Wallet, TrendingDown, TrendingUp, BellRing, Lightbulb, ArrowRight } from 'lucide-react'
 import { dashboardApi } from '@/api/dashboard'
+import { recommendationApi } from '@/api/energy'
 import { StatCard } from '@/components/ui/StatCard'
 import { Card, CardHeader, Badge, EmptyState } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -26,6 +27,12 @@ import { BillSimulator } from '@/features/properties/components/BillSimulator'
 
 export default function DashboardPage() {
   const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: dashboardApi.get })
+  const primaryPropertyId = data?.properties?.[0]?.property.id ?? null
+  const { data: topRecommendations } = useQuery({
+    queryKey: ['dashboard-recommendations', primaryPropertyId],
+    queryFn: () => recommendationApi.list(primaryPropertyId!),
+    enabled: primaryPropertyId !== null,
+  })
   const { theme } = useTheme()
   const ct = chartTheme(theme === 'dark')
 
@@ -74,6 +81,8 @@ export default function DashboardPage() {
   ]
 
   const breakdown = data.appliance_breakdown ?? []
+  const topTips = (topRecommendations ?? []).slice(0, 3)
+  const potentialKwh = (topRecommendations ?? []).reduce((sum, r) => sum + r.estimated_monthly_savings_kwh, 0)
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="show" className="space-y-6">
@@ -336,8 +345,37 @@ export default function DashboardPage() {
         </motion.div>
       )}
 
-      {/* recommendations nudge */}
-      {(data.new_recommendations ?? 0) > 0 && (
+      {/* recommendations nudge + top actions */}
+      {topTips.length > 0 ? (
+        <motion.div variants={fadeUp}>
+          <Card>
+            <CardHeader
+              title="Potential savings"
+              subtitle={`~${formatKwh(potentialKwh, 1)}/month across ${topRecommendations?.length ?? 0} actionable tips`}
+              action={
+                <Link to="/recommendations" className="flex items-center gap-1 text-xs font-semibold text-accent-400 hover:underline">
+                  View all <ArrowRight size={14} />
+                </Link>
+              }
+            />
+            <div className="grid grid-cols-1 gap-3 px-6 pb-5 md:grid-cols-3">
+              {topTips.map((tip) => (
+                <Link
+                  key={tip.id}
+                  to="/recommendations"
+                  className="rounded-xl border border-line bg-panel/40 p-4 transition hover:border-accent-400/40"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-sm font-semibold text-ink">{tip.title}</span>
+                    <Badge color={tip.priority === 'high' ? 'red' : tip.priority === 'medium' ? 'amber' : 'gray'}>{tip.priority}</Badge>
+                  </div>
+                  <p className="mt-2 text-xs text-ink3">~{formatKwh(tip.estimated_monthly_savings_kwh, 1)}/month saving</p>
+                </Link>
+              ))}
+            </div>
+          </Card>
+        </motion.div>
+      ) : (data.new_recommendations ?? 0) > 0 ? (
         <motion.div variants={fadeUp}>
           <Link
             to="/recommendations"
@@ -355,7 +393,7 @@ export default function DashboardPage() {
             <ArrowRight size={18} className="text-accent-400 transition-transform group-hover:translate-x-1" />
           </Link>
         </motion.div>
-      )}
+      ) : null}
     </motion.div>
   )
 }
