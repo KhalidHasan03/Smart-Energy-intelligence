@@ -181,3 +181,103 @@ export interface AdminAnalytics {
   recommendations_generated: number
   recommendations_completed: number
 }
+export interface BillSimulationImpact {
+  appliance_id: number
+  name: string
+  category?: string | null
+  room?: string | null
+  baseline_hours_per_day: number
+  simulated_hours_per_day: number
+  baseline_daily_kwh: number
+  simulated_daily_kwh: number
+  monthly_delta_kwh: number
+  monthly_delta_cost: number
+}
+
+export interface BillSimulationWarning {
+  type: string
+  severity: 'info' | 'warning' | 'critical'
+  message: string
+  threshold_kwh?: number
+  projected_kwh?: number
+}
+
+export interface BillSimulation {
+  property_id: number
+  period: {
+    month: number
+    year: number
+    days_elapsed: number
+    days_in_month: number
+    remaining_days: number
+  }
+  tariff: {
+    rate_per_kwh: number
+    service_charge: number
+    currency: string
+    is_default: boolean
+  }
+  baseline: {
+    actual_kwh_to_date: number
+    daily_kwh: number
+    projected_month_kwh: number
+    projected_month_cost: number
+  }
+  simulated: {
+    daily_kwh: number
+    projected_month_kwh: number
+    projected_month_cost: number
+  }
+  delta: {
+    kwh: number
+    cost: number
+    percent: number
+  }
+  last_month: {
+    kwh: number
+    total: number
+  }
+  threshold_kwh: number | null
+  warnings: BillSimulationWarning[]
+  appliance_impacts: BillSimulationImpact[]
+}
+
+export interface BillSplitRoom {
+  room_id: number | null
+  room_name: string
+  appliance_count: number
+  estimated_daily_kwh: number
+  kwh: number
+  cost: number
+  share_percent: number
+  people_count: number
+  share_per_person: number
+}
+
+export interface BillSplitResult {
+  property_id: number
+  period: 'current_month' | 'projected'
+  period_label: string
+  mode: 'by_usage' | 'equal_people'
+  currency: string
+  tariff: {
+    rate_per_kwh: number
+    service_charge: number
+    currency: string
+  }
+  totals: {
+    kwh: number
+    energy_cost: number
+    service_charge: number
+    cost: number
+    people_count: number
+    cost_per_person: number
+  }
+  rooms: BillSplitRoom[]
+  reconciliation: {
+    rooms_cost_sum: number
+    rooms_kwh_sum: number
+    total_cost: number
+    balanced: boolean
+  }
+}

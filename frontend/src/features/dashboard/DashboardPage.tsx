@@ -22,6 +22,7 @@ import { ChartTooltip } from '@/components/ui/ChartKit'
 import { formatCurrency, formatKwh, relativeTime, currencySymbol } from '@/lib/format'
 import { staggerContainer, fadeUp, chartTheme } from '@/lib/motion'
 import { useTheme } from '@/lib/themeContext'
+import { BillSimulator } from '@/features/properties/components/BillSimulator'
 
 export default function DashboardPage() {
   const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: dashboardApi.get })
@@ -125,7 +126,7 @@ export default function DashboardPage() {
                   />
                 </p>
                 <p className="mt-1 text-xs text-ink3">
-                  <span className="tabular-nums">{formatCurrency(totals.current_month_cost, currency)}</span> accrued ·{' '}
+                  <span className="tabular-nums">{formatCurrency(totals.current_month_cost, currency)}</span> accrued -{' '}
                   {new Date().toLocaleDateString(undefined, { month: 'long' })}
                 </p>
               </div>
@@ -328,6 +329,12 @@ export default function DashboardPage() {
           )}
         </Card>
       </motion.div>
+
+      {data.properties?.[0] && (
+        <motion.div variants={fadeUp}>
+          <BillSimulator propertyId={data.properties[0].property.id} currency={data.properties[0].currency} compact />
+        </motion.div>
+      )}
 
       {/* recommendations nudge */}
       {(data.new_recommendations ?? 0) > 0 && (
