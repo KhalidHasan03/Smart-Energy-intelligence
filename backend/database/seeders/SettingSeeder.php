@@ -18,6 +18,7 @@ class SettingSeeder extends Seeder
             'unusual_usage_min_baseline_kwh' => 0.5,
             'alert_dedup_days' => 3,
             'recommendation_dedup_days' => 30,
+            'co2_kg_per_kwh' => 0.62,
         ];
 
         foreach ($defaults as $key => $value) {

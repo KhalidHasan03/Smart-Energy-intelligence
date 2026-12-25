@@ -10,6 +10,7 @@ import { RoomsTab } from './tabs/RoomsTab'
 import { TariffsTab } from './tabs/TariffsTab'
 import { ReadingsTab } from './tabs/ReadingsTab'
 import { BillsTab } from './tabs/BillsTab'
+import { SplitTab } from './tabs/SplitTab'
 
 const tabs = [
   { key: 'overview', label: 'Overview' },
@@ -18,6 +19,7 @@ const tabs = [
   { key: 'tariffs', label: 'Tariff' },
   { key: 'readings', label: 'Meter readings' },
   { key: 'bills', label: 'Bill history' },
+  { key: 'split', label: 'Fair Split' },
 ] as const
 
 type TabKey = (typeof tabs)[number]['key']
@@ -66,6 +68,7 @@ export default function PropertyDetailPage() {
       {tab === 'tariffs' && <TariffsTab propertyId={propertyId} />}
       {tab === 'readings' && <ReadingsTab propertyId={propertyId} />}
       {tab === 'bills' && <BillsTab propertyId={propertyId} />}
+      {tab === 'split' && <SplitTab propertyId={propertyId} />}
     </div>
   )
 }

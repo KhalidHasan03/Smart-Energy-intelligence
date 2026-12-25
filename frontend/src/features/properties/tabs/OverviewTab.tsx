@@ -14,6 +14,7 @@ import { StatCard } from '@/components/ui/StatCard'
 import { Card, CardHeader, Badge, Spinner } from '@/components/ui/Card'
 import { ChartTooltip } from '@/components/ui/ChartKit'
 import { formatCurrency, formatKwh } from '@/lib/format'
+import { BillSimulator } from '../components/BillSimulator'
 
 export function OverviewTab({ propertyId }: { propertyId: number }) {
   const summary = useQuery({ queryKey: ['property-summary', propertyId], queryFn: () => propertyApi.summary(propertyId) })
@@ -109,6 +110,8 @@ export function OverviewTab({ propertyId }: { propertyId: number }) {
           </div>
         </Card>
       </div>
+
+      <BillSimulator propertyId={propertyId} currency={currency} />
     </div>
   )
 }

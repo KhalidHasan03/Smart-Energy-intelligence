@@ -199,7 +199,7 @@ export function DashboardLayout({ isAdminArea = false }: { isAdminArea?: boolean
               onClick={() => navigate('/dashboard')}
               className="mb-2 w-full rounded-xl px-3.5 py-2.5 text-left text-xs font-medium text-ink3 transition hover:bg-card hover:text-ink"
             >
-              <- Back to app
+              Back to app
             </button>
           )}
 

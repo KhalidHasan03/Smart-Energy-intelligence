@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\TariffController;
 use App\Http\Controllers\Api\V1\BillSimulatorController;
+use App\Http\Controllers\Api\V1\BillSplitController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -45,6 +46,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/properties/{property}/bills', [PropertyController::class, 'bills']);
             Route::get('/properties/{property}/bills/export', [PropertyController::class, 'exportBills']);
             Route::post('/properties/{property}/bill-simulator', [BillSimulatorController::class, 'simulate']);
+            Route::post('/properties/{property}/bill-split', [BillSplitController::class, 'show']);
+            Route::get('/properties/{property}/bill-split/export', [BillSplitController::class, 'export']);
 
             Route::apiResource('/properties/{property}/appliances', ApplianceController::class)
                 ->only(['index', 'store', 'update', 'destroy'])
@@ -60,7 +63,10 @@ Route::prefix('v1')->group(function (): void {
 
             Route::get('/properties/{property}/recommendations', [RecommendationController::class, 'index']);
             Route::post('/properties/{property}/recommendations/generate', [RecommendationController::class, 'generate']);
+            Route::get('/properties/{property}/recommendations/summary', [RecommendationController::class, 'summary']);
+            Route::get('/properties/{property}/recommendations/impact', [RecommendationController::class, 'impact']);
             Route::patch('/recommendations/{recommendation}', [RecommendationController::class, 'update']);
+            Route::post('/recommendations/{recommendation}/apply', [RecommendationController::class, 'apply']);
         });
 
         // Alerts

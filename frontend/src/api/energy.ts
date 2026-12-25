@@ -2,6 +2,7 @@ import { api } from './client'
 import type {
   Appliance,
   ApplianceCategory,
+  BillSimulation,
   DailyConsumption,
   MeterReading,
   Property,
@@ -166,5 +167,47 @@ export const recommendationApi = {
   updateStatus: async (id: number, status: string): Promise<Recommendation> => {
     const { data } = await api.patch<{ data: Recommendation }>(`/recommendations/${id}`, { status })
     return data.data
+  },
+  apply: async (id: number): Promise<Recommendation> => {
+    const { data } = await api.post<{ data: Recommendation }>(`/recommendations/${id}/apply`)
+    return data.data
+  },
+  impact: async (propertyId: number): Promise<import('@/lib/types').RecommendationImpact> => {
+    const { data } = await api.get<{ data: import('@/lib/types').RecommendationImpact }>(
+      `/properties/${propertyId}/recommendations/impact`,
+    )
+    return data.data
+  },
+}
+
+export const simulatorApi = {
+  simulate: async (
+    propertyId: number,
+    overrides: Record<string, number> = {},
+  ): Promise<BillSimulation> => {
+    const { data } = await api.post<{ data: BillSimulation }>(
+      `/properties/${propertyId}/bill-simulator`,
+      { overrides },
+    )
+    return data.data
+  },
+}
+
+export const billSplitApi = {
+  split: async (
+    propertyId: number,
+    payload: { period?: 'current_month' | 'projected'; mode?: 'by_usage' | 'equal_people'; people_count?: number; room_people?: Record<string, number> },
+  ): Promise<import('@/lib/types').BillSplitResult> => {
+    const { data } = await api.post<{ data: import('@/lib/types').BillSplitResult }>(`/properties/${propertyId}/bill-split`, payload)
+    return data.data
+  },
+  exportCsv: async (propertyId: number, params: Record<string, string | number>): Promise<void> => {
+    const response = await api.get(`/properties/${propertyId}/bill-split/export`, { params, responseType: 'blob' })
+    const url = URL.createObjectURL(response.data as Blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `bill-split-${propertyId}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
   },
 }

@@ -15,9 +15,14 @@ class Recommendation extends Model
         'body',
         'category',
         'estimated_monthly_savings_kwh',
+        'applied_savings_kwh',
+        'applied_savings_money',
+        'currency',
+        'co2_kg_saved',
         'priority',
         'status',
         'generated_at',
+        'applied_at',
         'resolved_at',
     ];
 
@@ -25,7 +30,11 @@ class Recommendation extends Model
     {
         return [
             'estimated_monthly_savings_kwh' => 'decimal:2',
+            'applied_savings_kwh' => 'decimal:2',
+            'applied_savings_money' => 'decimal:2',
+            'co2_kg_saved' => 'decimal:2',
             'generated_at' => 'datetime',
+            'applied_at' => 'datetime',
             'resolved_at' => 'datetime',
         ];
     }
