@@ -32,6 +32,10 @@ class MeterReadingController extends Controller
 
     public function store(StoreMeterReadingRequest $request, Property $property): JsonResponse
     {
+        if (! $request->user()->isAdmin() && $property->user_id !== $request->user()->id) {
+            abort(403, 'This action is unauthorized.');
+        }
+
         $lastValue = $property->meterReadings()
             ->orderByDesc('reading_date')
             ->value('reading_value');

@@ -27,6 +27,10 @@ class TariffController extends Controller
 
     public function store(StoreTariffRequest $request, Property $property): JsonResponse
     {
+        if (! $request->user()->isAdmin() && $property->user_id !== $request->user()->id) {
+            abort(403, 'This action is unauthorized.');
+        }
+
         $data = [
             ...$request->validated(),
             'currency' => strtoupper($request->validated('currency') ?? $property->currency),
