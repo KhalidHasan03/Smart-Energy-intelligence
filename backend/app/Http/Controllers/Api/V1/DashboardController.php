@@ -7,6 +7,8 @@ use App\Domain\Consumption\ConsumptionCalculator;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AlertResource;
 use App\Http\Resources\PropertyResource;
+use App\Models\DailyConsumption;
+use App\Models\Recommendation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -77,20 +79,49 @@ class DashboardController extends Controller
             ];
         }
 
-        // 30-day combined trend across all properties.
-        $trend = collect(range(29, 0))->map(function (int $i) use ($user) {
-            $date = Carbon::today()->subDays($i);
+        // 30-day combined trend across all properties, with additive provenance breakdown.
+        $propertyIds = $properties->pluck('id')->all();
+        $trendRows = DailyConsumption::query()
+            ->whereIn('property_id', $propertyIds)
+            ->whereDate('date', '>=', Carbon::today()->subDays(29)->toDateString())
+            ->whereDate('date', '<=', Carbon::today()->toDateString())
+            ->get(['date', 'source', 'total_kwh']);
 
-            $kwh = $user->properties()->active()
-                ->with(['dailyConsumptions' => fn ($q) => $q->whereDate('date', $date)])
-                ->get()
-                ->sum(fn ($p) => (float) $p->dailyConsumptions->sum('total_kwh'));
+        $trend = collect(range(29, 0))->map(function (int $i) use ($trendRows) {
+            $date = Carbon::today()->subDays($i)->toDateString();
+            $rows = $trendRows->where('date', $date);
+            $kwh = round((float) $rows->sum('total_kwh'), 3);
+            $metered = round((float) $rows->where('source', 'meter_reading')->sum('total_kwh'), 3);
+            $estimated = round((float) $rows->where('source', 'appliance_estimate')->sum('total_kwh'), 3);
+            $sources = $rows->pluck('source')->unique()->values()->all();
+            $source = match (true) {
+                count($sources) > 1 => 'mixed',
+                count($sources) === 1 => $sources[0],
+                default => null,
+            };
 
             return [
-                'date' => $date->toDateString(),
-                'kwh' => round($kwh, 3),
+                'date' => $date,
+                'kwh' => $kwh,
+                'source' => $source,
+                'metered_kwh' => $metered,
+                'estimated_kwh' => $estimated,
             ];
         });
+
+        $trendDetailed = $trend->map(fn ($point) => [
+            'date' => $point['date'],
+            'kwh' => $point['kwh'],
+            'source' => $point['source'],
+            'metered_kwh' => $point['metered_kwh'],
+            'estimated_kwh' => $point['estimated_kwh'],
+        ])->values()->all();
+
+        $avg7Kwh = round((float) $trend->slice(1, 7)->avg('kwh'), 3);
+        $todayKwhTotal = round($totalTodayKwh, 3);
+        $todayDeltaPercent = $avg7Kwh > 0
+            ? round((($todayKwhTotal - $avg7Kwh) / $avg7Kwh) * 100, 1)
+            : null;
 
         // Appliance-wise usage across all user properties.
         $breakdown = [];
@@ -111,6 +142,33 @@ class DashboardController extends Controller
             ? round((($totalMonthKwh - $totalLastMonthKwh) / $totalLastMonthKwh) * 100)
             : null;
 
+        $primaryTariff = $properties->isNotEmpty()
+            ? $this->billing->resolveTariff($properties->first())
+            : null;
+        $currency = $propertySummaries[0]['currency'] ?? 'USD';
+
+        $activeRecommendations = Recommendation::query()
+            ->whereIn('property_id', $propertyIds)
+            ->whereIn('status', ['new', 'viewed'])
+            ->orderByRaw("CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END")
+            ->orderByDesc('generated_at')
+            ->get();
+
+        $potentialKwh = round((float) $activeRecommendations->sum('estimated_monthly_savings_kwh'), 2);
+        $potentialMoney = $primaryTariff
+            ? round($potentialKwh * $primaryTariff->ratePerKwh, 2)
+            : 0.0;
+
+        $topRecommendations = $activeRecommendations->take(3)->map(fn (Recommendation $rec) => [
+            'id' => $rec->id,
+            'property_id' => $rec->property_id,
+            'rule_key' => $rec->rule_key,
+            'title' => $rec->title,
+            'category' => $rec->category,
+            'priority' => $rec->priority,
+            'estimated_monthly_savings_kwh' => (float) $rec->estimated_monthly_savings_kwh,
+        ])->values()->all();
+
         return response()->json([
             'has_properties' => true,
             'properties' => $propertySummaries,
@@ -121,9 +179,21 @@ class DashboardController extends Controller
                 'projected_month_cost' => round($totalProjectedCost, 2),
                 'last_month_kwh' => round($totalLastMonthKwh, 3),
                 'month_over_month_change_percent' => $momChange,
-                'primary_currency' => $propertySummaries[0]['currency'] ?? 'USD',
+                'primary_currency' => $currency,
             ],
-            'trend_30d' => $trend,
+            'trend_30d' => $trend->map(fn ($point) => ['date' => $point['date'], 'kwh' => $point['kwh']])->values()->all(),
+            'trend_30d_detailed' => $trendDetailed,
+            'today_vs_7day_avg' => [
+                'today' => $todayKwhTotal,
+                'avg7' => $avg7Kwh,
+                'delta_percent' => $todayDeltaPercent,
+            ],
+            'potential_savings' => [
+                'kwh' => $potentialKwh,
+                'money' => $potentialMoney,
+                'currency' => $primaryTariff?->currency ?? $currency,
+            ],
+            'top_recommendations' => $topRecommendations,
             'appliance_breakdown' => $breakdown,
             'recent_alerts' => $alerts,
             'unread_alerts' => $user->alerts()->whereNull('read_at')->count(),
